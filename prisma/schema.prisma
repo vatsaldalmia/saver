@@ -1,0 +1,151 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── ENUMS ─────────────────────────────────────────
+
+enum IncidentType {
+  ACCIDENT
+  CONGESTION
+  OVERSPEEDING_ZONE
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ChallanStatus {
+  PENDING
+  PAID
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+// ─── MODELS ────────────────────────────────────────
+
+model User {
+  id                    String   @id @default(cuid())
+  name                  String
+  email                 String   @unique
+  passwordHash          String
+  biometricEnabled      Boolean  @default(false)
+  vehicleType           String   @default("Car")
+  language              String   @default("en")
+  notificationsEnabled  Boolean  @default(true)
+  accidentAlertsEnabled Boolean  @default(true)
+  parkingAlertsEnabled  Boolean  @default(true)
+  routeAlertsEnabled    Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  challans         Challan[]
+  savedRoutes      SavedRoute[]
+  incidentReports  IncidentReport[]
+  proximityAlerts  ProximityAlert[]
+}
+
+model TrafficIncident {
+  id          String       @id @default(cuid())
+  latitude    Float
+  longitude   Float
+  type        IncidentType
+  severity    Severity
+  description String?
+  reportedAt  DateTime     @default(now())
+  resolvedAt  DateTime?
+  isActive    Boolean      @default(true)
+}
+
+model ParkingLot {
+  id             String        @id @default(cuid())
+  name           String
+  latitude       Float
+  longitude      Float
+  totalSlots     Int
+  availableSlots Int
+  pricePerHour   Float
+  updatedAt      DateTime      @updatedAt
+
+  parkingSlots ParkingSlot[]
+}
+
+model ParkingSlot {
+  id          String   @id @default(cuid())
+  lotId       String
+  slotNumber  Int
+  isAvailable Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+
+  lot ParkingLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
+
+  @@unique([lotId, slotNumber])
+}
+
+model Challan {
+  id             String        @id @default(cuid())
+  userId         String
+  vehicleNumber  String
+  violationType  String
+  amount         Float
+  status         ChallanStatus @default(PENDING)
+  issuedAt       DateTime      @default(now())
+  paidAt         DateTime?
+  description    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model SavedRoute {
+  id               String   @id @default(cuid())
+  userId           String
+  name             String
+  originLat        Float
+  originLng        Float
+  destLat          Float
+  destLng          Float
+  distanceKm       Float
+  estimatedMinutes Float
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model IncidentReport {
+  id          String   @id @default(cuid())
+  userId      String
+  latitude    Float
+  longitude   Float
+  type        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ProximityAlert {
+  id               String    @id @default(cuid())
+  userId           String
+  detectedAt       DateTime  @default(now())
+  riskLevel        RiskLevel
+  relativeSpeed    Float
+  proximityMeters  Float
+  acknowledged     Boolean   @default(false)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
